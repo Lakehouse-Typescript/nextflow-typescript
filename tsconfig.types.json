@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "paths": { "nextflow-typescript": ["./src/index.ts"] }
+  },
+  "include": ["src/**/*.ts", "test/types/**/*.mts", "examples/**/*.mts"]
+}

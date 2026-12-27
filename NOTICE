@@ -1,0 +1,5 @@
+nextflow-typescript
+
+This independent TypeScript implementation follows the dataflow model of
+Nextflow (https://www.nextflow.io), developed by Seqera Labs and the Nextflow
+contributors under the Apache License, Version 2.0.

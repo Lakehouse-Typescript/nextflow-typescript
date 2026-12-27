@@ -1,0 +1,64 @@
+{
+  "name": "nextflow-typescript",
+  "version": "0.1.0",
+  "description": "Build typed dataflow pipelines and run resumable local processes with Node.js and Bash.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "keywords": [
+    "nextflow",
+    "workflow",
+    "dataflow",
+    "pipeline",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./dist/error-catalog.d.ts",
+      "default": "./dist/error-catalog.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "nextflow-ts": "dist/cli.js",
+    "nextflow-typescript": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "docs",
+    "FEATURES.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.examples.json",
+    "typecheck": "tsc -p tsconfig.types.json",
+    "test": "npm run build && npm run typecheck && node --test test/*.test.mjs",
+    "demo": "npm run build && node dist/cli.js run examples/words.mjs",
+    "format": "prettier --write src test examples scripts package.json",
+    "format:check": "prettier --check src test examples scripts package.json",
+    "check:package": "node scripts/check-package.mjs",
+    "check:upstream": "npm run build && node scripts/check-upstream.mjs",
+    "check": "npm run format:check && npm test && npm run check:package",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": ">=22",
+    "prettier": ">=3",
+    "typescript": ">=5.7"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 100
+  }
+}

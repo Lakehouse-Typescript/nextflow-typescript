@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+work/
+results/
+*.tgz
+*.tsbuildinfo
+trace.tsv
