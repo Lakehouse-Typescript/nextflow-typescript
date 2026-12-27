@@ -2,6 +2,14 @@
   "name": "nextflow-typescript",
   "version": "0.1.0",
   "description": "Build typed dataflow pipelines and run resumable local processes with Node.js and Bash.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/nextflow-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/nextflow-typescript",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/nextflow-typescript/issues"
+  },
   "type": "module",
   "license": "Apache-2.0",
   "keywords": [
