@@ -62,6 +62,29 @@ async function execute<T, R>(
   return { output, commandHash };
 }
 
+async function executeAttempt<T, R>(
+  options: ProcessOptions<T, R>,
+  context: TaskContext<T>,
+  stub: boolean,
+) {
+  context.signal.throwIfAborted();
+  if (options.timeoutMs === undefined) return execute(options, context, stub);
+  // Keep Node alive when the deadline is the only event a callback awaits.
+  const deadline = new AbortController();
+  const signal = AbortSignal.any([context.signal, deadline.signal]);
+  const timer = setTimeout(
+    () => deadline.abort(new DOMException('Task timed out', 'TimeoutError')),
+    options.timeoutMs,
+  );
+  try {
+    const result = await execute(options, { ...context, signal }, stub);
+    signal.throwIfAborted();
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function taskContext<T>(
   prepared: Awaited<ReturnType<typeof prepareInput<T>>>,
   name: string,
@@ -176,17 +199,12 @@ export function taskRunner<T, R>(
         }
         const dir = (record.workDir = await store.directory(key!));
         await prepared.stage(dir);
-        const taskSignal =
-          options.timeoutMs === undefined
-            ? signal
-            : AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs)]);
-        taskSignal.throwIfAborted();
-        const { output, commandHash } = await execute(
+        const { output, commandHash } = await executeAttempt(
           options,
-          taskContext(prepared, name, cpus, dir, attempt, taskSignal),
+          taskContext(prepared, name, cpus, dir, attempt, signal),
           stub,
         );
-        taskSignal.throwIfAborted();
+        signal.throwIfAborted();
         const result = await inspectOutput(dir, output);
         signal.throwIfAborted();
         if (publish) await store.publish(dir, result.files, publish);

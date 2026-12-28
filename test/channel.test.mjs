@@ -81,6 +81,124 @@ test('zip reuses plain and value inputs and stops with the shortest queue', asyn
   assert.equal(channel.zip(1, channel.of(1)).kind, 'queue');
 });
 
+test('zip propagates simultaneous input failures when another input ends', async () => {
+  for (const failure of [new Error('bad item'), new DOMException('source aborted', 'AbortError')]) {
+    const bad = channel.of(1).map(() => {
+      throw failure;
+    });
+    const empty = channel.empty();
+    for (const inputs of [
+      [empty, bad],
+      [bad, empty],
+      [empty.map(String), bad],
+    ]) {
+      await assert.rejects(channel.zip(...inputs).toArray(), (error) => error === failure);
+    }
+  }
+});
+
+test('shortest zip and early mix release pending producers through transformations', async (t) => {
+  for (const [name, read, expected] of [
+    ['zip', (slow) => channel.zip(channel.of(1), slow), [[1, 10]]],
+    [
+      'mix',
+      (slow) =>
+        channel
+          .of(1)
+          .mix(slow.filter(() => false))
+          .take(1),
+      [1],
+    ],
+  ]) {
+    await t.test(name, { timeout: 2000 }, async () => {
+      let closed = false;
+      const slow = channel.from(async function* (signal) {
+        try {
+          yield 10;
+          await delay(10000, undefined, { signal, ref: false });
+          yield 20;
+        } finally {
+          closed = signal.aborted;
+        }
+      });
+      assert.deepEqual(await read(slow.map((n) => n)).toArray(), expected);
+      assert.ok(closed);
+    });
+  }
+});
+
+test(
+  'a finished reader leaves its shared producer available to other branches',
+  { timeout: 2000 },
+  async () => {
+    const gate = Promise.withResolvers();
+    let opened = 0;
+    const shared = channel.from(async function* (signal) {
+      opened++;
+      await gate.promise;
+      signal.throwIfAborted();
+      yield 4;
+      yield 5;
+    });
+    const short = channel
+      .zip(
+        shared.map((n) => n),
+        channel.empty(),
+      )
+      .ifEmpty(() => {
+        gate.resolve();
+        return 0;
+      });
+    assert.deepEqual(await short.concat(shared).toArray(), [0, 4, 5]);
+    assert.equal(opened, 1);
+  },
+);
+
+test('mix and join retain the first error while closing blocked siblings', async (t) => {
+  for (const [name, read, expected] of [
+    [
+      'mix',
+      (slow) =>
+        channel
+          .of(1)
+          .map(() => {
+            throw Error('bad item');
+          })
+          .mix(slow),
+      /bad item/,
+    ],
+    ['join', (slow) => channel.of(1).join(slow), /Expected a tuple/],
+  ]) {
+    await t.test(name, { timeout: 2000 }, async () => {
+      let closed = false;
+      const slow = channel.from(async function* (signal) {
+        try {
+          await delay(10000, undefined, { signal, ref: false });
+          yield [1];
+        } finally {
+          closed = true;
+        }
+      });
+      await assert.rejects(read(slow).toArray(), expected);
+      assert.ok(closed);
+    });
+  }
+});
+
+test('releasing an unfinished input skips empty-channel callbacks', { timeout: 2000 }, async () => {
+  let called = false;
+  const slow = channel.from(async function* (signal) {
+    await delay(10000, undefined, { signal, ref: false });
+    yield 1;
+  });
+  const fallback = slow.ifEmpty(() => {
+    called = true;
+    return 0;
+  });
+  assert.deepEqual(await channel.zip(channel.empty(), fallback).toArray(), []);
+  assert.equal(called, false);
+});
+
 test('aggregates preserve the distinction between empty lists and absent values', async () => {
   const empty = channel.empty();
   assert.deepEqual(await empty.toList().toArray(), [[]]);
@@ -171,6 +289,36 @@ test('joins support composite keys, unmatched rows and duplicate validation', as
     left.join(right, { remainder: true, failOnMismatch: true }).toArray(),
     /Choose/,
   );
+});
+
+test('padded joins keep a stable width for each input', async () => {
+  const fixed = channel.of(['x', 9]);
+  const rows = [
+    ['a', 1],
+    ['b', 2, 3],
+  ];
+  for (const order of [rows, rows.toReversed()]) {
+    const uneven = channel.fromList(order);
+    for (const [left, right] of [
+      [fixed, uneven],
+      [uneven, fixed],
+    ]) {
+      await assert.rejects(
+        left.join(right, { remainder: true }).toArray(),
+        /same number of columns/,
+      );
+      assert.deepEqual(await left.join(right).toArray(), []);
+    }
+  }
+  const left = channel.of(['a', 1, 'east', 2]);
+  const right = channel.of(['b', 3, 'west']);
+  assert.deepEqual(await left.join(right, { by: [0, 2], remainder: true }).toArray(), [
+    ['a', 'east', 1, 2, null],
+    ['b', 'west', null, null, 3],
+  ]);
+  assert.deepEqual(await left.join(channel.empty(), { remainder: true }).toArray(), [
+    ['a', 1, 'east', 2, null],
+  ]);
 });
 
 test('combine forms all products including repeated keys', async () => {

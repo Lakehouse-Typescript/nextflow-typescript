@@ -58,13 +58,9 @@ export async function* groupTuples(source: AsyncIterable<unknown>, options: Grou
   if (!size || options.remainder) for (const group of groups.values()) yield group.row;
 }
 
-async function* tagged(input: AsyncIterable<unknown>, side: 0 | 1) {
-  for await (const value of input) yield { side, value };
-}
-
 export async function* pairTuples(
-  left: AsyncIterable<unknown>,
-  right: AsyncIterable<unknown>,
+  left: AsyncIterableIterator<unknown>,
+  right: AsyncIterableIterator<unknown>,
   options: JoinOptions,
   combine: boolean,
 ) {
@@ -76,15 +72,22 @@ export async function* pairTuples(
     new Map<string, ReturnType<typeof parts>[]>(),
   ] as const;
   const seen = [new Set<string>(), new Set<string>()] as const;
-  const widths = [1, 1];
-  for await (const { side, value } of merge([tagged(left, 0), tagged(right, 1)])) {
+  const widths: number[] = [];
+  for await (const { index, value } of merge([left, right])) {
+    const side = index === 0 ? 0 : 1;
     const other = side === 1 ? 0 : 1;
     const item =
       combine && options.by === undefined
         ? { key: '', keys: [], rest: Array.isArray(value) ? value : [value] }
         : parts(value, indices);
     const { key, keys, rest } = item;
-    widths[side] = rest.length;
+    if (options.remainder) {
+      widths[side] ??= rest.length;
+      if (widths[side] !== rest.length)
+        throw new Error(
+          'Expected tuples with the same number of columns on each side of a padded join',
+        );
+    }
     if (options.failOnDuplicate) {
       if (seen[side].has(key)) throw new Error('Duplicate key: ' + key);
       seen[side].add(key);
@@ -111,7 +114,7 @@ export async function* pairTuples(
       for (const { keys, key, rest } of queue) {
         if (options.failOnMismatch) throw new Error('Unmatched key: ' + key);
         if (options.remainder) {
-          const missing = Array(widths[1 - side]).fill(null);
+          const missing = Array(widths[1 - side] ?? 1).fill(null);
           yield side === 0 ? [...keys, ...rest, ...missing] : [...keys, ...missing, ...rest];
         }
       }

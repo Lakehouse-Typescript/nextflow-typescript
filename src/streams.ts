@@ -10,6 +10,20 @@ export interface Source<T> {
   open(session: Session): AsyncIterable<T>;
 }
 
+class ReaderClosed extends DOMException {
+  constructor() {
+    super('Channel reader closed', 'AbortError');
+  }
+}
+
+export function isReaderClosed(error: unknown) {
+  // Node timers and streams wrap the signal's reason in an AbortError.
+  return (
+    error instanceof ReaderClosed ||
+    (error instanceof Error && error.name === 'AbortError' && error.cause instanceof ReaderClosed)
+  );
+}
+
 // Each reader holds its own cursor. A shared prefix becomes collectible as
 // soon as every reader has advanced past it.
 interface Cursor<T> {
@@ -22,37 +36,53 @@ class Broadcast<T> {
   private readers = 0;
   private ended = false;
   private readonly input: AsyncIterator<T>;
-  private readonly signal: AbortSignal;
+  private readonly controller = new AbortController();
+  private readonly scope: Session;
 
-  constructor(source: AsyncIterable<T>, signal: AbortSignal) {
-    this.input = source[Symbol.asyncIterator]();
-    this.signal = signal;
+  constructor(source: Source<T>, session: Session) {
+    const signal = AbortSignal.any([session.signal, this.controller.signal]);
+    this.scope = new Session(signal, session);
+    this.input = source.open(this.scope)[Symbol.asyncIterator]();
   }
 
   subscribe(): AsyncIterableIterator<T> {
     if (!this.first) throw new Error('Connect channel consumers before starting a run');
     let cursor: Cursor<T> | undefined = this.first;
+    let stop: (() => void) | undefined;
     this.readers++;
     const release = async () => {
       if (!cursor) return;
       cursor = undefined;
+      // The last reader observes any failure already in flight. A shared
+      // producer keeps running, so detach just this reader from its pull.
       if (--this.readers === 0) await this.close();
+      else stop?.();
     };
     return {
       [Symbol.asyncIterator]() {
         return this;
       },
       next: async () => {
-        this.signal.throwIfAborted();
-        this.first = undefined;
         if (!cursor) return { done: true, value: undefined };
+        this.scope.signal.throwIfAborted();
+        this.first = undefined;
         const current = cursor;
-        current.read ??= Promise.resolve(this.input.next());
-        const result = await current.read;
+        const read = (current.read ??= Promise.resolve(this.input.next()));
+        // A departing reader can stop waiting while a sibling still needs this pull.
+        const result =
+          this.readers === 1
+            ? await read
+            : await new Promise<IteratorResult<T>>((resolve, reject) => {
+                stop = () => resolve({ done: true, value: undefined });
+                read.then(resolve, reject);
+              });
+        stop = undefined;
+        // Cancellation must not look like an empty input to ifEmpty or reduce.
+        if (!cursor) throw new ReaderClosed();
         if (result.done) {
           this.ended = true;
           await release();
-        } else if (cursor) {
+        } else {
           cursor = current.next ??= {};
         }
         return result;
@@ -67,28 +97,42 @@ class Broadcast<T> {
   async close() {
     if (this.ended) return;
     this.ended = true;
+    // An async generator queues return() behind next(). Release its pending
+    // inputs and interrupt cooperative producers before waiting for cleanup.
+    this.controller.abort(new ReaderClosed());
+    await this.scope.close();
     await this.input.return?.();
   }
 }
 
 export class Session {
   private readonly streams = new Map<Source<unknown>, Broadcast<unknown>>();
-  readonly signal: AbortSignal;
+  private readonly subscriptions: AsyncIterableIterator<unknown>[] = [];
 
-  constructor(signal: AbortSignal = new AbortController().signal) {
-    this.signal = signal;
-  }
+  constructor(
+    readonly signal: AbortSignal = new AbortController().signal,
+    private readonly owner?: Session,
+  ) {}
 
   read<T>(source: Source<T>): AsyncIterableIterator<T> {
+    if (this.owner) {
+      const reader = this.owner.read(source);
+      this.subscriptions.push(reader);
+      return reader;
+    }
     let stream = this.streams.get(source) as Broadcast<T> | undefined;
     if (!stream) {
-      stream = new Broadcast(source.open(this), this.signal);
+      stream = new Broadcast(source, this);
       this.streams.set(source, stream);
     }
     return stream.subscribe();
   }
 
   async close() {
+    if (this.owner) {
+      await Promise.allSettled(this.subscriptions.map((reader) => reader.return?.()));
+      return;
+    }
     await Promise.allSettled(Array.from(this.streams.values(), (stream) => stream.close()));
     this.streams.clear();
   }
@@ -140,7 +184,7 @@ export async function* merge<T>(inputs: AsyncIterator<T>[]) {
       if (event.kind === 'error') throw event.error;
       if (event.item.done) remaining--;
       else {
-        yield event.item.value;
+        yield { index: event.index, value: event.item.value };
         pull(event.index);
       }
     }

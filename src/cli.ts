@@ -22,6 +22,7 @@ const help = `nextflow-ts <command>
   --concurrency <count>       Limit simultaneous tasks
   --cpus <count>              Set the CPU budget
   --name value, --name=value  Set a workflow parameter
+  --name=--literal            Pass a value that looks like an option
   --json                      Print the complete run or history as JSON
   --version                   Show the package version
   --help                      Show this guide`;
@@ -51,30 +52,36 @@ async function parse(args: string[], command: string) {
     const arg = args[i]!;
     const split = arg.indexOf('=');
     const option = split < 0 ? arg : arg.slice(0, split);
-    const value = () => {
-      const val = split < 0 ? args[++i] : arg.slice(split + 1);
-      if (val === undefined || val.startsWith('--')) throw new Error('Missing value for ' + option);
-      return val;
+    const next = args[i + 1];
+    const hasValue = split >= 0 || (next !== undefined && !/^-[a-z-]/i.test(next));
+    const value = () => (split < 0 ? args[++i]! : arg.slice(split + 1));
+    const required = () => {
+      const raw = hasValue && value();
+      if (!raw) throw new Error('Missing value for ' + option);
+      return raw;
     };
-    if (option === '--json') json = true;
+    const flag = () => {
+      if (split >= 0) throw new Error(option + ' takes no value');
+      return true;
+    };
+    if (option === '--json') json = flag();
     else if (option === '-work-dir' || option === '--work-dir' || option === '-w')
-      options.workDir = value();
+      options.workDir = required();
     else if (!arg.startsWith('-')) positionals.push(arg);
     else if (command === 'log') throw new Error('Unknown log option ' + arg);
-    else if (option === '--mermaid' && command === 'plan') diagram = true;
-    else if (option === '-resume' || option === '--resume') options.resume = true;
-    else if (option === '-stub-run' || option === '--stub-run') options.stubRun = true;
-    else if (option === '-with-trace' || option === '--trace') options.traceFile = value();
-    else if (option === '--concurrency') options.concurrency = numberOption(value(), option);
-    else if (option === '--cpus') options.cpus = numberOption(value(), option);
+    else if (option === '--mermaid' && command === 'plan') diagram = flag();
+    else if (option === '-resume' || option === '--resume') options.resume = flag();
+    else if (option === '-stub-run' || option === '--stub-run') options.stubRun = flag();
+    else if (option === '-with-trace' || option === '--trace') options.traceFile = required();
+    else if (option === '--concurrency') options.concurrency = numberOption(required(), option);
+    else if (option === '--cpus') options.cpus = numberOption(required(), option);
     else if (option === '-params-file' || option === '--params-file') {
-      const parsed = JSON.parse(await readFile(value(), 'utf8'));
+      const parsed = JSON.parse(await readFile(required(), 'utf8'));
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
         throw new Error('Expected a JSON object of parameters');
       defaults = parsed;
     } else if (/^--[a-zA-Z_][\w.-]*$/.test(option)) {
-      const bare = split < 0 && (!args[i + 1] || /^-[a-z-]/i.test(args[i + 1]!));
-      params[option.slice(2)] = bare ? true : parameter(value());
+      params[option.slice(2)] = hasValue ? parameter(value()) : true;
     } else throw new Error('Unknown option ' + arg);
   }
   if (positionals.length > 1) throw new Error('Unexpected argument ' + positionals[1]);

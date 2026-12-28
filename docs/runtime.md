@@ -14,7 +14,9 @@ console.log(await totals.toSortedList((a, b) => a[0].localeCompare(b[0])).toArra
 // [[['pad', 14], ['pen', 12]]]
 ```
 
-Use `join` to match records by key. The default key is column zero. Set `by` to a column number or an array of column numbers. Set `failOnDuplicate` or `failOnMismatch` for strict validation. Use `remainder: true` to emit unmatched records with null padding. For repeated keys, `join` pairs arrivals one to one and `combine(right, { by: 0 })` produces every matching combination.
+Use `join` to match records by key. The default key is column zero. Set `by` to a column number or an array of column numbers. Set `failOnDuplicate` or `failOnMismatch` for strict validation. For repeated keys, `join` pairs arrivals one to one and `combine(right, { by: 0 })` produces every matching combination.
+
+Use `remainder: true` to emit unmatched records with null padding. Keep a consistent number of columns within each input. The left and right inputs can have different widths. Each missing value column contributes one `null`. An entirely empty input contributes one `null`.
 
 Use `channel.zip` for positional pairing. Each row uses one item from each queue and reuses each value. The shortest queue determines the number of rows. With only values, the result is one value.
 
@@ -31,7 +33,9 @@ Set `fair: true` on the process feeding `collate` when batches should contain th
 
 `map` skips null and undefined results. `branch` evaluates predicates in property order and uses the first match. Add a final `() => true` predicate for a catch-all branch. `groupTuple({ size: 4, remainder: true })` emits complete groups as soon as four items share a key, then emits partial groups at the end.
 
-A workflow shares each channel between its readers. Standalone iteration creates a fresh session. For a repeatable asynchronous source, use `channel.from(signal => createStream(signal))`. Pass the signal to long waits and I/O. A reader that falls behind keeps its pending items in memory. For large data sets, pass file references, aggregate incrementally and return compact summaries. The workflow materializes returned channels into arrays and retains a record per task attempt.
+A workflow shares each channel between its readers. Standalone iteration creates a fresh session. For a repeatable asynchronous source, use `channel.from(signal => createStream(signal))`. Pass the signal to long waits and I/O. It fires when the run is cancelled or the last reader stops early. Other readers can keep consuming a shared source after one branch finishes.
+
+A reader that falls behind keeps its pending items in memory. For large data sets, pass file references, aggregate incrementally and return compact summaries. The workflow materializes returned channels into arrays and retains a record per task attempt.
 
 ## Compose stages
 
@@ -109,7 +113,7 @@ For values captured by JavaScript closures, imported helper versions, tool versi
 
 The default work directory is `work`. Each Bash attempt leaves `.command.sh`, `.command.out`, `.command.err` and `.exitcode` in its directory. The runtime reserves these names. Run reports live under `.nextflow-ts/runs` and cache entries under `.nextflow-ts/cache` inside the work directory. Keep these files private when handling sensitive data.
 
-Use `history(workDir)` or `nextflow-ts log -work-dir work` to find the run ID. Pass the ID to `log` to see each attempt. A failed run throws `WorkflowError` with its `report` and original `cause`. For a failed task the cause is a `TaskError` with a task record. A failed command provides a nested `CommandError` with stderr and the exit code.
+Use `history(workDir)` or `nextflow-ts log -work-dir work` to find the run ID. Pass the ID to `log` to see each attempt. Import `WorkflowError`, `TaskError` and `CommandError` from `nextflow-typescript/errors` or the main package. A failed run throws `WorkflowError` with its `report` and original `cause`. For a failed task the cause is a `TaskError` with a task record. A failed command provides a nested `CommandError` with stderr and the exit code.
 
 ## CLI parameters
 
@@ -121,3 +125,5 @@ nextflow-ts log -work-dir work --json
 ```
 
 Workflow defaults apply first, then a JSON parameter file, then command-line parameters. Use `--key value` or `--key=value`. Values that parse as JSON retain their JSON types. Other values become strings. A bare parameter sets a boolean flag to true. Use `--help` to see the options reserved by the CLI.
+
+Use `--label ""` for an empty string, `--delta -2` for a negative number and `--prefix=--draft` for a string that looks like an option. Use switches such as `-resume` and `--json` on their own. For a path starting with a dash, use `-work-dir=-work` or `-work-dir ./-work`.

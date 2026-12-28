@@ -71,6 +71,57 @@ test('CLI reads TypeScript, applies parameters in precedence order and prints pl
   );
 });
 
+test('CLI preserves empty strings, option-like literals and bare workflow flags', async (t) => {
+  const cwd = await workspace(t);
+  const library = new URL('../dist/index.js', import.meta.url).href;
+  await writeFile(
+    join(cwd, 'echo.mjs'),
+    `import { channel, workflow } from ${JSON.stringify(library)};
+     export default workflow('echo', ({ params }) => channel.value(params));`,
+  );
+  const result = run(
+    cwd,
+    'run',
+    'echo.mjs',
+    '--label',
+    '',
+    '--prefix=--literal=1',
+    '--enabled',
+    '-work-dir=-work',
+    '--delta',
+    '-3',
+  );
+  assert.deepEqual(JSON.parse(result), [
+    { label: '', prefix: '--literal=1', enabled: true, delta: -3 },
+  ]);
+});
+
+test('CLI records a timeout when a callback waits only for its abort signal', async (t) => {
+  const cwd = await workspace(t);
+  const library = new URL('../dist/index.js', import.meta.url).href;
+  await writeFile(
+    join(cwd, 'wait.mjs'),
+    `import { workflow } from ${JSON.stringify(library)};
+     export default workflow('wait', ({ process }) => process('WAIT', 1, {
+       timeoutMs: 25,
+       maxRetries: 1,
+       run: ({ signal }) => new Promise((_, reject) => {
+         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+       }),
+     }));`,
+  );
+  const result = invoke(cwd, 'run', 'wait.mjs', '--json');
+  assert.equal(result.status, 1, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.status, 'FAILED');
+  assert.deepEqual(
+    report.tasks.map((task) => task.status),
+    ['RETRY', 'FAILED'],
+  );
+  for (const task of report.tasks) assert.match(task.error, /timed out/);
+  assert.deepEqual(JSON.parse(run(cwd, 'log', report.id, '--json')), report);
+});
+
 test('CLI returns useful failures for missing inputs, invalid modules, limits and unknown runs', async (t) => {
   const cwd = await workspace(t);
   await writeFile(join(cwd, 'invalid.mjs'), 'export default 42;');
@@ -81,6 +132,11 @@ test('CLI returns useful failures for missing inputs, invalid modules, limits an
     [['run'], /Expected a workflow/],
     [['run', 'invalid.mjs'], /default export/],
     [['run', words, '--concurrency', '0'], /positive integer/],
+    [['run', words, '-work-dir', '-resume'], /Missing value for -work-dir/],
+    [['run', words, '--trace='], /Missing value for --trace/],
+    [['run', words, '--resume=false'], /--resume takes no value/],
+    [['plan', words, '--mermaid=true'], /--mermaid takes no value/],
+    [['log', '--json=false'], /--json takes no value/],
     [['run', words, '--input', 'absent', '--json'], /No files/],
     [['log', 'unknown'], /Unknown run/],
     [['plan', 'example.nf'], /TypeScript/],

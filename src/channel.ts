@@ -1,5 +1,5 @@
 import { findFiles, pairKey, textChunks, type FileRef, type PathOptions } from './files.js';
-import { Session, arrayOf, merge, positive, type Awaitable } from './streams.js';
+import { Session, arrayOf, isReaderClosed, merge, positive, type Awaitable } from './streams.js';
 import { groupTuples, pairTuples, type By, type GroupOptions, type JoinOptions } from './tuples.js';
 import { keyOf } from './values.js';
 
@@ -255,7 +255,12 @@ export class Channel<T> implements AsyncIterable<T> {
     const sources = [this, ...others];
     return new Channel(
       'queue',
-      (session) => merge(sources.map((source) => session.read(source))),
+      (session) => {
+        const inputs = sources.map((source) => session.read(source));
+        return (async function* () {
+          for await (const { value } of merge(inputs)) yield value;
+        })();
+      },
       dependencies(sources),
     );
   }
@@ -300,21 +305,29 @@ export function asChannel<T>(input: Channel<T> | T): Channel<T> {
 
 async function* zipInputs(inputs: AsyncIterableIterator<unknown>[], kinds: ChannelKind[]) {
   const row: unknown[] = [];
+  let closing: Promise<unknown> | undefined;
+  const close = () => (closing ??= Promise.allSettled(inputs.map((input) => input.return?.())));
   try {
     do {
-      const items = await Promise.all(
-        inputs.map((input, i) =>
-          kinds[i] === 'value' && i in row ? { done: false, value: row[i] } : input.next(),
-        ),
+      await Promise.all(
+        inputs.map(async (input, i) => {
+          if (kinds[i] === 'value' && i in row) return;
+          try {
+            const item = await input.next();
+            // Stop pending pulls immediately, then observe their outcomes so
+            // a concurrent producer failure still reaches the consumer.
+            if (item.done) return close();
+            row[i] = item.value;
+          } catch (error) {
+            if (!closing || !isReaderClosed(error)) throw error;
+          }
+        }),
       );
-      if (items.some((item) => item.done)) break;
-      items.forEach((item, i) => {
-        row[i] = item.value;
-      });
+      if (closing) return;
       yield [...row];
     } while (kinds.includes('queue'));
   } finally {
-    await Promise.allSettled(inputs.map((input) => input.return?.()));
+    await close();
   }
 }
 

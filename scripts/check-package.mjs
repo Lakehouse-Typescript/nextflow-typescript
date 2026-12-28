@@ -21,6 +21,8 @@ try {
   for (const path of [
     'dist/index.js',
     'dist/index.d.ts',
+    'dist/error-catalog.js',
+    'dist/error-catalog.d.ts',
     'dist/cli.js',
     'dist/examples/orders.mjs',
     'examples/words.mjs',
@@ -30,6 +32,7 @@ try {
     'README.md',
     'FEATURES.md',
     'docs/runtime.md',
+    'docs/workflows.md',
     'LICENSE',
     'NOTICE',
   ]) {
@@ -72,6 +75,14 @@ try {
     assert.deepEqual(orders.outputs.total, [110]);
   }
   await copyFile('test/types/consumer.mts', join(cwd, 'consumer.mts'));
+  const errors = `
+    import * as api from 'nextflow-typescript';
+    import { CommandError, TaskError, WorkflowError } from 'nextflow-typescript/errors';
+    if (CommandError !== api.CommandError || TaskError !== api.TaskError || WorkflowError !== api.WorkflowError)
+      throw new Error('Expected the same error classes at both entry points');
+  `;
+  await writeFile(join(cwd, 'errors.mts'), errors);
+  run(process.execPath, ['--input-type=module', '-e', errors]);
   await writeFile(
     join(cwd, 'tsconfig.json'),
     JSON.stringify({
@@ -93,9 +104,18 @@ try {
   for (const [index, sample] of [...guide.matchAll(/```ts\n([\s\S]+?)```/g)].entries()) {
     await writeFile(join(cwd, 'guide-' + index + '.mts'), sample[1]);
   }
+  const routing = await readFile(join(pkg, 'docs', 'workflows.md'), 'utf8');
+  const branch = routing.match(/```ts\n([\s\S]+?)```/);
+  assert.ok(branch);
+  await writeFile(
+    join(cwd, 'routing.mts'),
+    "import { channel } from 'nextflow-typescript';\n" + branch[1],
+  );
   run(resolve('node_modules/.bin/tsc'), ['-p', cwd]);
   const output = run(process.execPath, ['--experimental-strip-types', 'start.mts']);
   assert.match(output, /110/);
+  const routed = run(process.execPath, ['--experimental-strip-types', 'routing.mts']);
+  assert.deepEqual(JSON.parse(routed), [[1, [12, 0, 25]]]);
   console.log(
     'Verified',
     tar.filename,
