@@ -2,9 +2,11 @@
 
 Connect typed channels, JavaScript functions and shell commands in a local workflow. Each task runs in its own directory, and repeated runs can reuse saved results. This independent library follows the [Nextflow dataflow model](https://docs.seqera.io/nextflow/workflow).
 
-Node.js 22.15+ · [Features](FEATURES.md) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/nextflow-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
-## Run a pipeline
+<a id="run-a-pipeline"></a>
+
+## Quick start
 
 Use a POSIX host with Bash for the [word-count example](examples/words.mjs). Run trusted workflows from the checkout.
 
