@@ -8,7 +8,7 @@ import { message } from './executor.js';
 import type { RunOptions } from './types.js';
 import { Workflow, WorkflowError } from './workflow.js';
 
-const help = `nextflow-ts <command>
+const help = `Usage: nextflow-ts <command>
 
   run <module>     Run the default workflow in a trusted ESM module
   plan <module>    Show the process graph as JSON or --mermaid
@@ -25,7 +25,10 @@ const help = `nextflow-ts <command>
   --name=--literal            Pass a value that looks like an option
   --json                      Print the complete run or history as JSON
   --version                   Show the package version
-  --help                      Show this guide`;
+  -h, --help                  Show this guide
+
+Example:
+  nextflow-ts plan ./examples/words.mjs --mermaid`;
 
 function parameter(raw: string) {
   try {
@@ -106,7 +109,7 @@ async function main(args: string[]) {
     return console.log(manifest.version);
   }
   if (!['run', 'plan', 'log'].includes(command))
-    throw new Error('Unknown command ' + command + '\n' + help);
+    throw new Error('Unknown command ' + command + '. Run nextflow-ts --help for usage.');
   const { options, json, diagram, target } = await parse(rest, command);
   if (command === 'log') {
     const runs = await history(options.workDir);

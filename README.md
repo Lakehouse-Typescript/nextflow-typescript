@@ -1,6 +1,6 @@
-# Nextflow TypeScript — Resumable data pipelines for Node.js and Bash
+# Nextflow TypeScript
 
-Connect typed channels, JavaScript functions and shell commands in a local workflow. Each task runs in its own directory, and repeated runs can reuse saved results. This independent library follows the [Nextflow dataflow model](https://docs.seqera.io/nextflow/workflow).
+Connect JavaScript functions and Bash commands in a local workflow. Each task has its own directory, and typed channels carry results between tasks. This independent library follows the [Nextflow dataflow model](https://docs.seqera.io/nextflow/workflow).
 
 Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/nextflow-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
@@ -8,7 +8,7 @@ Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/L
 
 ## Quick start
 
-Use a POSIX host with Bash for the [word-count example](examples/words.mjs). Run trusted workflows from the checkout.
+The [word-count example](examples/words.mjs) runs twice so you can see what `-resume` reuses. Start in the repository root on a POSIX system with Bash. Use workflows you trust.
 
 ```sh
 npm ci
@@ -17,11 +17,11 @@ cat results/words.json
 node dist/cli.js run examples/words.mjs -resume -with-trace trace.tsv
 ```
 
-The first run counts 5 and 8 words in two files and writes a total of 13. The second run reuses all three tasks and records the attempts in `trace.tsv`.
+Open `results/words.json` to see the two counts (5 and 8) and their total (13). On the second run, `trace.tsv` marks all three tasks as `CACHED`, including the report.
 
 ## Write a workflow
 
-Save `start.mts` in the built checkout and run `node --experimental-strip-types start.mts`. Each price is multiplied by two, then the workflow adds the amounts to get `110`.
+Save this as `start.mts` in the repository root and run `node --experimental-strip-types start.mts`. Two units of each product cost `110` in total.
 
 ```ts
 import { channel, workflow } from 'nextflow-typescript';
@@ -41,6 +41,6 @@ const result = await orders.run({ concurrency: 2 });
 console.log(result.outputs.total[0]); // 110
 ```
 
-Try `orders.run({ params: { units: 3 }, resume: true })` for a total of `165`.
+For three units each, use `await orders.run({ params: { units: 3 }, resume: true })`. The total rises to `165`.
 
 [CLI and local installation](docs/workflows.md) · [Runtime guide](docs/runtime.md) · [Orders example](examples/orders.mts)
