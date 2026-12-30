@@ -2,7 +2,7 @@
 
 Connect JavaScript functions and Bash commands in a local workflow. Each task has its own directory, and typed channels carry results between tasks. This independent library follows the [Nextflow dataflow model](https://docs.seqera.io/nextflow/workflow).
 
-Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/nextflow-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 22.15+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/nextflow-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
 <a id="run-a-pipeline"></a>
 
@@ -42,5 +42,11 @@ console.log(result.outputs.total[0]); // 110
 ```
 
 For three units each, use `await orders.run({ params: { units: 3 }, resume: true })`. The total rises to `165`.
+
+## Command line
+
+After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `nextflow-ts`.
+
+Run `node dist/cli.js plan ./examples/words.mjs --mermaid` to see the edge from `COUNT` to `REPORT`. Compare that graph with the completed and reused steps in the trace.
 
 [CLI and local installation](docs/workflows.md) · [Runtime guide](docs/runtime.md) · [Orders example](examples/orders.mts)
