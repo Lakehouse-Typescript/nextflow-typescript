@@ -58,10 +58,14 @@
     "check:package": "node scripts/check-package.mjs",
     "check:upstream": "npm run build && node scripts/check-upstream.mjs",
     "check": "npm run format:check && npm test && npm run check:package",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "lint": "node scripts/lint.mjs",
+    "lint:folders": "node scripts/lint.mjs --folders",
+    "lint:code": "oxlint . --disable-nested-config --format unix"
   },
   "devDependencies": {
     "@types/node": ">=22",
+    "oxlint": ">=1.95.0",
     "prettier": ">=3",
     "typescript": ">=5.7"
   },
