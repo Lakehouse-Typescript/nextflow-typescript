@@ -1,6 +1,8 @@
 # Nextflow workflows and CLI
 
-[Quick start](../README.md) · [Install a local build](#install-a-local-build) · [Channel routing](#channel-routing) · [Use the CLI](#use-the-cli)
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
+[Install a local build](#install-a-local-build) · [Channel routing](#channel-routing) · [Use the CLI](#use-the-cli)
 
 ## Install a local build
 

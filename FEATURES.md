@@ -1,5 +1,7 @@
 # Features
 
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line)
+
 Nextflow TypeScript 0.1 runs trusted ESM workflow modules on a local host. The [runtime guide](docs/runtime.md) explains how to choose channel types, schedule tasks, stage files and reuse outputs.
 
 ## Channels

@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { channel, shell, workflow } from 'nextflow-typescript';

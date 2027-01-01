@@ -1,5 +1,9 @@
 # Runtime guide
 
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
+[Choose a channel](#choose-a-channel) · [Compose stages](#compose-stages) · [Run local tasks](#run-local-tasks) · [Resume and inspect a run](#resume-and-inspect-a-run) · [CLI parameters](#cli-parameters)
+
 ## Choose a channel
 
 Use `channel.of('a', 'b')` for successive inputs, `channel.fromList(items)` for an iterable, and `channel.value(items)` to pass an entire list to a single task. A plain process input also acts as a value. A process with a value input emits a value that can be reused downstream.

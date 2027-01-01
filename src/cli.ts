@@ -27,7 +27,7 @@ const help = `Usage: ${cliName} <command>
   --name value, --name=value  Set a workflow parameter
   --name=--literal            Pass a value that looks like an option
   --json                      Print the complete run or history as JSON
-  --version                   Show the package version
+  --version                   Print the installed version
   -h, --help                  Show this guide
 
 Example:
