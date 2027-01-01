@@ -87,7 +87,9 @@ Run trusted workflows with the filesystem permissions and environment you intend
 4. `publishDir` copies returned files to a destination while preserving relative paths. Choose a distinct destination for each task, such as `publishDir: input => 'results/' + input.name`. Publication replaces existing files by atomic rename. Two tasks targeting the same file in a run raise a collision error.
 5. Pass the returned channel to downstream processes. The value retains its work directory location and can be staged again. The CLI serializes file references as absolute paths and bigint values as decimal strings.
 
-### Scheduling and failures
+<a id="scheduling-and-failures"></a>
+
+### Scheduling and recovery
 
 | Setting | Behavior |
 | --- | --- |
