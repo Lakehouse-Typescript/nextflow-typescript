@@ -1,4 +1,4 @@
-export { Channel, channel, tuple, type ChannelKind } from './channel.js';
+export { Channel, channel, tuple, type ChannelKind, type SplitTextOptions } from './channel.js';
 export { FileRef, file, type PathOptions } from './files.js';
 export { Workflow, WorkflowError, workflow } from './workflow.js';
 export { TaskError } from './executor.js';

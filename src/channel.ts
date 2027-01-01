@@ -23,6 +23,10 @@ export function tuple<T extends unknown[]>(...items: T): T {
   return items;
 }
 
+export interface SplitTextOptions {
+  by?: number;
+}
+
 export class Channel<T> implements AsyncIterable<T> {
   readonly dependencies: ReadonlySet<string>;
   constructor(
@@ -79,7 +83,7 @@ export class Channel<T> implements AsyncIterable<T> {
     );
   }
 
-  splitText(this: Channel<string | FileRef>, options: { by?: number } = {}): Channel<string> {
+  splitText(this: Channel<string | FileRef>, options: SplitTextOptions = {}): Channel<string> {
     const size = positive(options.by ?? 1, 'by');
     return this.flatMap((input) => textChunks(input, size));
   }
