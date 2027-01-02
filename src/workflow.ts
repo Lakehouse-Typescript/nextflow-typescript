@@ -239,3 +239,7 @@ export function workflow<P extends object, O extends WorkflowOutputs>(
   if (typeof defaults !== 'function') throw new TypeError('Provide a workflow builder');
   return new Workflow(name, {} as P, defaults as Builder<P, O>);
 }
+
+export function isWorkflowError(error: unknown): error is WorkflowError {
+  return error instanceof WorkflowError;
+}

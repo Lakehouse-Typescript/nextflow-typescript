@@ -1,3 +1,3 @@
-export { WorkflowError } from './workflow.js';
-export { TaskError } from './executor.js';
-export { CommandError } from './shell.js';
+export { WorkflowError, isWorkflowError } from './workflow.js';
+export { TaskError, isTaskError } from './executor.js';
+export { CommandError, isCommandError } from './shell.js';

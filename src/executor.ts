@@ -209,3 +209,7 @@ export function taskRunner<T, R>(
 }
 
 export type { Execution };
+
+export function isTaskError(error: unknown): error is TaskError {
+  return error instanceof TaskError;
+}

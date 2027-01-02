@@ -106,3 +106,7 @@ export async function runShell(
     await stdout.close();
   }
 }
+
+export function isCommandError(error: unknown): error is CommandError {
+  return error instanceof CommandError;
+}
