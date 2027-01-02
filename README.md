@@ -1,4 +1,4 @@
-# Nextflow TypeScript
+# Nextflow TypeScript - Run resumable workflows with Node.js and Bash
 
 Connect JavaScript functions and Bash commands in a local workflow. Each task has its own directory, and typed channels carry results between tasks. This independent library follows the [Nextflow dataflow model](https://docs.seqera.io/nextflow/workflow).
 
